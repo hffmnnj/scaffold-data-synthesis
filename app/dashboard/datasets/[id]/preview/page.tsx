@@ -102,11 +102,14 @@ export default function PreviewPage() {
             datasetId={datasetId}
             onComplete={() => setRefreshKey((k) => k + 1)}
           />
-          {/* Export placeholder for Wave 7 */}
-          <Button variant="outline" size="sm" disabled>
-            <Download className="h-3.5 w-3.5 mr-1" />
-            Export
-          </Button>
+          {status === "complete" && (
+            <Link href={`/dashboard/datasets/${datasetId}/export`}>
+              <Button variant="outline" size="sm">
+                <Download className="h-3.5 w-3.5 mr-1" />
+                Export
+              </Button>
+            </Link>
+          )}
         </div>
       </div>
 
