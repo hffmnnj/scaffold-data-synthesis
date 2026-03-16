@@ -1,6 +1,9 @@
 "use client";
 
-import { Badge, Card, CardContent, CardHeader, CardTitle } from "@/components/ui";
+import Link from "next/link";
+import { Eye } from "lucide-react";
+
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from "@/components/ui";
 import type { DatasetStatus } from "@/lib/types/dataset";
 import { GenerateButton } from "@/components/generation/generate-button";
 import { DatasetActions } from "./dataset-actions";
@@ -84,8 +87,8 @@ export function DatasetCard({ dataset, onDelete, onStatusChange }: DatasetCardPr
           Created {new Date(dataset.createdAt).toLocaleDateString()}
         </div>
 
-        {/* Contextual action button */}
-        <div className="pt-1">
+        {/* Contextual action buttons */}
+        <div className="flex items-center gap-2 pt-1">
           {status === "locked" ? (
             <GenerateButton
               datasetId={dataset.id}
@@ -97,6 +100,14 @@ export function DatasetCard({ dataset, onDelete, onStatusChange }: DatasetCardPr
               status={status}
               onStatusChange={onStatusChange}
             />
+          )}
+          {(status === "generating" || status === "complete") && (
+            <Link href={`/dashboard/datasets/${dataset.id}/preview`}>
+              <Button variant="outline" size="sm">
+                <Eye className="h-3.5 w-3.5 mr-1" />
+                Preview
+              </Button>
+            </Link>
           )}
         </div>
       </CardContent>
