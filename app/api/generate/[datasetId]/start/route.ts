@@ -1,7 +1,13 @@
 import { NextResponse } from 'next/server'
 
 import { getDataset, updateDataset } from '@/lib/db/datasets'
-import { createJob, getActiveJobForDataset, getJob } from '@/lib/db/jobs'
+import {
+  createJob,
+  getActiveJobForDataset,
+  getJob,
+  updateJobStatus,
+} from '@/lib/db/jobs'
+import { clearCheckpoint, loadCheckpoint } from '@/lib/generation/checkpoint'
 import { getAdapter } from '@/lib/generation/adapter-factory'
 import { toDatasetConfig } from '@/lib/generation/dataset-config'
 import { GenerationEngine } from '@/lib/generation/engine'
@@ -10,7 +16,9 @@ import {
   registerEngine,
   unregisterEngine,
 } from '@/lib/generation/job-registry'
+import { progressTracker } from '@/lib/generation/progress-tracker'
 import { PromptBuilder } from '@/lib/generation/prompt-builder'
+import type { GenerationProgress } from '@/lib/types/generation'
 
 interface RouteContext {
   params: {
@@ -44,8 +52,27 @@ export async function POST(
     }
 
     const activeJob = await getActiveJobForDataset(dataset.id)
-    const job = activeJob ?? (await createJob(dataset.id, dataset.targetSize))
-    const startFrom = job.progress
+    if (activeJob?.status === 'paused') {
+      const checkpoint = await loadCheckpoint(activeJob.id)
+      if (checkpoint) {
+        return NextResponse.json(
+          {
+            error: 'A paused generation job already exists for this dataset',
+            resumeAvailable: true,
+            jobId: activeJob.id,
+            resumedFrom: checkpoint.completedCount,
+          },
+          { status: 409 },
+        )
+      }
+    }
+
+    const shouldCreateNewJob = activeJob?.status === 'paused'
+    const job =
+      !activeJob || shouldCreateNewJob
+        ? await createJob(dataset.id, dataset.targetSize)
+        : activeJob
+    const startFrom = shouldCreateNewJob ? 0 : job.progress
 
     const adapter = await getAdapter(dataset.providerId)
     const datasetConfig = toDatasetConfig(dataset)
@@ -57,26 +84,66 @@ export async function POST(
     registerEngine(dataset.id, engine)
     await updateDataset(dataset.id, { status: 'generating' })
 
-    void engine
-      .start(job.id, dataset.targetSize, startFrom)
-      .then(async () => {
-        const finalJob = await getJob(job.id)
-        if (!finalJob) {
-          return
-        }
+    engine.on('progress', (progress: GenerationProgress) => {
+      progressTracker.publish(job.id, progress)
+    })
 
-        if (finalJob.status === 'complete') {
-          await updateDataset(dataset.id, { status: 'complete' })
-        } else if (finalJob.status === 'paused') {
-          await updateDataset(dataset.id, { status: 'locked' })
-        }
-      })
-      .catch(async () => {
-        await updateDataset(dataset.id, { status: 'locked' })
-      })
-      .finally(() => {
-        unregisterEngine(dataset.id)
-      })
+    engine.on('complete', async () => {
+      await updateDataset(dataset.id, { status: 'complete' })
+      await clearCheckpoint(job.id)
+      unregisterEngine(dataset.id)
+
+      const latest = await getJob(job.id)
+      if (latest) {
+        progressTracker.publish(job.id, {
+          completed: latest.progress,
+          total: latest.totalTarget,
+          rate: 0,
+          eta: 0,
+          status: 'complete',
+          errors: latest.errorMessage ? 1 : 0,
+        })
+      }
+    })
+
+    engine.on('paused', async () => {
+      await updateDataset(dataset.id, { status: 'locked' })
+      unregisterEngine(dataset.id)
+
+      const latest = await getJob(job.id)
+      if (latest) {
+        progressTracker.publish(job.id, {
+          completed: latest.progress,
+          total: latest.totalTarget,
+          rate: 0,
+          eta: 0,
+          status: 'paused',
+          errors: latest.errorMessage ? 1 : 0,
+        })
+      }
+    })
+
+    engine.on('error', async (error: unknown) => {
+      const message =
+        error instanceof Error ? error.message : 'Generation process failed'
+      await updateJobStatus(job.id, 'failed', message)
+      await updateDataset(dataset.id, { status: 'locked' })
+      unregisterEngine(dataset.id)
+
+      const latest = await getJob(job.id)
+      if (latest) {
+        progressTracker.publish(job.id, {
+          completed: latest.progress,
+          total: latest.totalTarget,
+          rate: 0,
+          eta: 0,
+          status: 'failed',
+          errors: latest.errorMessage ? 1 : 0,
+        })
+      }
+    })
+
+    void engine.start(job.id, dataset.targetSize, startFrom).catch(() => undefined)
 
     return NextResponse.json({ jobId: job.id, status: 'running' })
   } catch (error) {

@@ -5,9 +5,9 @@ import { enableWalMode, prisma } from './client'
 export type JobStatus = 'pending' | 'running' | 'paused' | 'complete' | 'failed'
 
 export interface JobCheckpoint {
-  completed: number
+  completedCount: number
   lastPromptIndex: number
-  state?: Record<string, unknown>
+  savedAt: string
 }
 
 export const createJob = async (
@@ -97,6 +97,17 @@ export const saveJobCheckpoint = async (
     where: { id },
     data: {
       checkpoint: JSON.stringify(checkpoint),
+    },
+  })
+}
+
+export const clearJobCheckpoint = async (id: string): Promise<void> => {
+  await enableWalMode()
+
+  await prisma.generationJob.update({
+    where: { id },
+    data: {
+      checkpoint: null,
     },
   })
 }

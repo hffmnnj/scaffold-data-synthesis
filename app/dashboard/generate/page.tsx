@@ -1,4 +1,4 @@
-import { Play } from 'lucide-react'
+import { JobHistory } from '@/components/generation/job-history'
 
 export default function GeneratePage() {
   return (
@@ -10,14 +10,7 @@ export default function GeneratePage() {
         </p>
       </div>
 
-      <div className="flex flex-col items-center justify-center rounded-lg border border-dashed p-12 text-center">
-        <Play className="h-10 w-10 text-muted-foreground/50" />
-        <h3 className="mt-4 text-lg font-semibold">No generation jobs</h3>
-        <p className="mt-2 text-sm text-muted-foreground max-w-sm">
-          Generation job history and progress tracking will appear here.
-          Create and lock a dataset configuration to start generating.
-        </p>
-      </div>
+      <JobHistory />
     </div>
   )
 }

@@ -124,9 +124,11 @@ export class GenerationEngine extends EventEmitter {
 
       if (this.stopSignal) {
         await updateJobStatus(jobId, 'paused')
+        this.emit('paused')
         this.emit('state', 'paused')
       } else {
         await updateJobStatus(jobId, 'complete')
+        this.emit('complete')
         this.emit('state', 'complete')
       }
     } catch (error) {
