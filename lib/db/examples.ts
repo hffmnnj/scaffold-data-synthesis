@@ -18,6 +18,8 @@ export interface CreateExampleInput {
 export interface PaginatedExamples {
   examples: Example[]
   total: number
+  page: number
+  totalPages: number
 }
 
 export const createExample = async (
@@ -68,24 +70,32 @@ export const listExamples = async (
   datasetId: string,
   page: number,
   limit: number,
+  status?: ExampleStatus,
 ): Promise<PaginatedExamples> => {
   await enableWalMode()
 
   const safePage = Math.max(1, page)
-  const safeLimit = Math.max(1, limit)
+  const safeLimit = Math.max(1, Math.min(100, limit))
   const skip = (safePage - 1) * safeLimit
+
+  const where = {
+    datasetId,
+    ...(status ? { status } : {}),
+  }
 
   const [examples, total] = await prisma.$transaction([
     prisma.example.findMany({
-      where: { datasetId },
+      where,
       orderBy: { createdAt: 'desc' },
       skip,
       take: safeLimit,
     }),
-    prisma.example.count({ where: { datasetId } }),
+    prisma.example.count({ where }),
   ])
 
-  return { examples, total }
+  const totalPages = Math.ceil(total / safeLimit)
+
+  return { examples, total, page: safePage, totalPages }
 }
 
 export const getExampleCount = async (
@@ -113,4 +123,63 @@ export const updateExampleStatus = async (
 ): Promise<void> => {
   await enableWalMode()
   await prisma.example.update({ where: { id }, data: { status } })
+}
+
+export const getExample = async (id: string): Promise<Example | null> => {
+  await enableWalMode()
+  return prisma.example.findUnique({ where: { id } })
+}
+
+export const updateExample = async (
+  id: string,
+  data: { input: string; output: string; status: ExampleStatus; metadata?: string },
+): Promise<Example> => {
+  await enableWalMode()
+  return prisma.example.update({ where: { id }, data })
+}
+
+export const batchDeleteExamples = async (ids: string[]): Promise<number> => {
+  await enableWalMode()
+
+  if (ids.length === 0) {
+    return 0
+  }
+
+  const result = await prisma.example.deleteMany({
+    where: { id: { in: ids } },
+  })
+
+  return result.count
+}
+
+export const getAllExampleOutputs = async (
+  datasetId: string,
+  limit?: number,
+): Promise<{ id: string; output: string }[]> => {
+  await enableWalMode()
+
+  return prisma.example.findMany({
+    where: { datasetId, status: { not: 'duplicate' } },
+    select: { id: true, output: true },
+    orderBy: { createdAt: 'asc' },
+    ...(limit ? { take: limit } : {}),
+  })
+}
+
+export const batchUpdateExampleStatus = async (
+  ids: string[],
+  status: ExampleStatus,
+): Promise<number> => {
+  await enableWalMode()
+
+  if (ids.length === 0) {
+    return 0
+  }
+
+  const result = await prisma.example.updateMany({
+    where: { id: { in: ids } },
+    data: { status },
+  })
+
+  return result.count
 }
