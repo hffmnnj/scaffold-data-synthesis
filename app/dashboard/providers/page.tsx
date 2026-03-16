@@ -1,4 +1,4 @@
-import { Plug } from 'lucide-react'
+import { ProviderGrid } from "@/components/providers/provider-grid";
 
 export default function ProvidersPage() {
   return (
@@ -10,14 +10,7 @@ export default function ProvidersPage() {
         </p>
       </div>
 
-      <div className="flex flex-col items-center justify-center rounded-lg border border-dashed p-12 text-center">
-        <Plug className="h-10 w-10 text-muted-foreground/50" />
-        <h3 className="mt-4 text-lg font-semibold">No providers connected</h3>
-        <p className="mt-2 text-sm text-muted-foreground max-w-sm">
-          Provider configuration will be available here. Connect Anthropic, OpenAI,
-          Ollama, LM Studio, or vLLM to get started.
-        </p>
-      </div>
+      <ProviderGrid />
     </div>
-  )
+  );
 }

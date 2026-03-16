@@ -1,0 +1,90 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Provider {
+  id        String   @id @default(cuid())
+  type      String
+  name      String
+  status    String   @default("disconnected")
+  baseUrl   String?
+  modelId   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  datasets Dataset[]
+}
+
+model Dataset {
+  id                  String   @id @default(cuid())
+  name                String
+  domain              String
+  taskType            String
+  format              String
+  targetSize          Int
+  status              String   @default("draft")
+  providerId          String
+  modelId             String
+  systemPrompt        String?
+  maxTokensPerExample Int?
+  maxCostUsd          Float?
+  concurrency         Int      @default(3)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  provider Provider        @relation(fields: [providerId], references: [id])
+  jobs     GenerationJob[]
+  examples Example[]
+}
+
+model GenerationJob {
+  id           String    @id @default(cuid())
+  datasetId    String
+  status       String    @default("pending")
+  progress     Int       @default(0)
+  totalTarget  Int
+  startedAt    DateTime?
+  completedAt  DateTime?
+  errorMessage String?
+  checkpoint   String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  dataset  Dataset   @relation(fields: [datasetId], references: [id], onDelete: Cascade)
+  examples Example[]
+
+  @@index([datasetId])
+  @@index([status])
+}
+
+model Example {
+  id         String   @id @default(cuid())
+  jobId      String
+  datasetId  String
+  input      String
+  output     String
+  status     String   @default("valid")
+  tokensUsed Int?
+  costUsd    Float?
+  metadata   String?
+  createdAt  DateTime @default(now())
+
+  dataset Dataset       @relation(fields: [datasetId], references: [id], onDelete: Cascade)
+  job     GenerationJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([datasetId])
+  @@index([jobId])
+  @@index([status])
+}
+
+model Config {
+  key       String   @id
+  value     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

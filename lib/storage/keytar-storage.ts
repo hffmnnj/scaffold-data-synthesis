@@ -13,7 +13,7 @@ interface KeytarModule {
 }
 
 function loadKeytarModule(): KeytarModule {
-  const dynamicRequire = eval("require") as NodeRequire;
+  const dynamicRequire = eval("require") as (id: string) => unknown;
 
   return dynamicRequire("keytar") as KeytarModule;
 }
