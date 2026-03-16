@@ -280,6 +280,7 @@ export function CreationWizard({ initialData, datasetId }: CreationWizardProps) 
         )}
         {step === 3 && (
           <WizardStepReview
+            datasetId={datasetId}
             describe={describe}
             configure={configure}
             model={model}

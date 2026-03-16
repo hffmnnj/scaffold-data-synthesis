@@ -2,8 +2,11 @@
 node_modules/
 dist/
 build/
+.next/
 .env
 .env.local
 .env.*.local
 *.log
 .DS_Store
+*.tsbuildinfo
+dev.db

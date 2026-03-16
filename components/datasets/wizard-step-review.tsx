@@ -1,6 +1,7 @@
 "use client";
 
 import { Badge } from "@/components/ui";
+import { CostEstimate } from "@/components/datasets/cost-estimate";
 import type { DescribeStepData } from "./wizard-step-describe";
 import type { ConfigureStepData } from "./wizard-step-configure";
 import type { ModelStepData } from "./wizard-step-model";
@@ -23,6 +24,7 @@ const FORMAT_LABELS: Record<string, string> = {
 };
 
 interface WizardStepReviewProps {
+  datasetId?: string;
   describe: DescribeStepData;
   configure: ConfigureStepData;
   model: ModelStepData;
@@ -32,6 +34,7 @@ interface WizardStepReviewProps {
 }
 
 export function WizardStepReview({
+  datasetId,
   describe,
   configure,
   model,
@@ -128,16 +131,14 @@ export function WizardStepReview({
         </div>
 
         {/* Cost Estimate */}
-        <div className="rounded-lg border border-dashed p-4">
+        <div className="space-y-2">
           <div className="flex items-center gap-2">
             <Badge variant="secondary">Estimate</Badge>
             <span className="text-sm text-muted-foreground">
-              Estimated cost: calculating...
+              Estimated generation cost
             </span>
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Cost estimation will be available after generation begins.
-          </p>
+          <CostEstimate datasetId={datasetId} />
         </div>
       </div>
 

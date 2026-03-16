@@ -2,6 +2,7 @@
 
 import { Badge, Card, CardContent, CardHeader, CardTitle } from "@/components/ui";
 import type { DatasetStatus } from "@/lib/types/dataset";
+import { GenerateButton } from "@/components/generation/generate-button";
 import { DatasetActions } from "./dataset-actions";
 import { LockButton } from "./lock-button";
 
@@ -85,11 +86,18 @@ export function DatasetCard({ dataset, onDelete, onStatusChange }: DatasetCardPr
 
         {/* Contextual action button */}
         <div className="pt-1">
-          <LockButton
-            datasetId={dataset.id}
-            status={status}
-            onStatusChange={onStatusChange}
-          />
+          {status === "locked" ? (
+            <GenerateButton
+              datasetId={dataset.id}
+              onStarted={() => onStatusChange("generating")}
+            />
+          ) : (
+            <LockButton
+              datasetId={dataset.id}
+              status={status}
+              onStatusChange={onStatusChange}
+            />
+          )}
         </div>
       </CardContent>
     </Card>
