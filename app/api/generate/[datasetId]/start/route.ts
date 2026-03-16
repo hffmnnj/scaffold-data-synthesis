@@ -10,6 +10,7 @@ import {
 import { clearCheckpoint, loadCheckpoint } from '@/lib/generation/checkpoint'
 import { getAdapter } from '@/lib/generation/adapter-factory'
 import { toDatasetConfig } from '@/lib/generation/dataset-config'
+import { checkDiskSpace } from '@/lib/generation/disk-check'
 import { GenerationEngine } from '@/lib/generation/engine'
 import {
   getEngine,
@@ -48,6 +49,19 @@ export async function POST(
       return NextResponse.json(
         { error: 'Generation is already running for this dataset' },
         { status: 409 },
+      )
+    }
+
+    // Check disk space before starting generation
+    const diskInfo = await checkDiskSpace(dataset.targetSize)
+    if (diskInfo.warningLevel === 'critical') {
+      return NextResponse.json(
+        {
+          error: 'Insufficient disk space to start generation',
+          availableGb: diskInfo.availableGb,
+          requiredBytes: diskInfo.requiredBytes,
+        },
+        { status: 507 },
       )
     }
 
@@ -145,7 +159,15 @@ export async function POST(
 
     void engine.start(job.id, dataset.targetSize, startFrom).catch(() => undefined)
 
-    return NextResponse.json({ jobId: job.id, status: 'running' })
+    return NextResponse.json({
+      jobId: job.id,
+      status: 'running',
+      ...(diskInfo.warningLevel === 'low'
+        ? {
+            diskWarning: `Running low on disk space. ${diskInfo.availableGb} GB available.`,
+          }
+        : {}),
+    })
   } catch (error) {
     const message =
       error instanceof Error ? error.message : 'Failed to start generation'

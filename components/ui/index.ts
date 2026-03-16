@@ -10,6 +10,8 @@ export {
   DialogDescription,
   DialogFooter,
 } from './dialog'
+export { EmptyState } from './empty-state'
+export { ErrorState } from './error-state'
 export { Input } from './input'
 export { Select } from './select'
 export { Spinner } from './spinner'

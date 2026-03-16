@@ -18,11 +18,11 @@ if (process.env.NODE_ENV !== 'production') {
 export const enableWalMode = async (): Promise<void> => {
   if (!globalForPrisma.prismaWalModePromise) {
     globalForPrisma.prismaWalModePromise = prisma
-      .$executeRawUnsafe('PRAGMA journal_mode = WAL;')
+      .$queryRawUnsafe('PRAGMA journal_mode = WAL;')
       .then(() => undefined)
-      .catch((error: unknown) => {
-        globalForPrisma.prismaWalModePromise = undefined
-        throw error
+      .catch(() => {
+        // WAL mode is best-effort; SQLite works fine without it
+        globalForPrisma.prismaWalModePromise = Promise.resolve()
       })
   }
 
